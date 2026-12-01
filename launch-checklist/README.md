@@ -11,6 +11,7 @@ A small, single-file web app for tracking a product or feature launch across fou
 
 - Check items off; per-section counts and an overall progress bar update instantly
 - Add or remove tasks in any section
+- Assign an owner to each task using its editable owner field
 - Progress is saved automatically in your browser (`localStorage`), so it survives refreshes
 - **Export JSON** to share the checklist state with a teammate; **Import JSON** to load theirs
 - **Print** for a clean paper/PDF copy (buttons and inputs are hidden)
@@ -56,4 +57,5 @@ Then open <http://localhost:8000>.
 
 - Data lives only in the browser you use it in — it is **not** synced between people or devices. Use **Export JSON** / **Import JSON** to hand state around, or check the exported file into the repo if you want it versioned.
 - Clearing your browser's site data will clear the checklist. Export first if that matters.
+- Save failures are shown in the app; export your changes if browser storage is unavailable. Invalid imports are rejected without replacing the current checklist, and valid imports ask before replacing it.
 - Editing the `TEMPLATE` array near the top of the `<script>` block in `index.html` changes the default tasks for future launches (click **Reset to template** afterwards to pick up the changes).
