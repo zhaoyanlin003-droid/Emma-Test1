@@ -6,12 +6,12 @@
 <title>Team Launch Checklist</title>
 <style>
   :root {
-    --bg: #f6f7f9;
+    --bg: #f4f6f3;
     --card: #ffffff;
     --line: #e3e6ea;
     --text: #1f2328;
     --muted: #656d76;
-    --accent: #0969da;
+    --accent: #245b46;
     --done: #1a7f37;
   }
   * { box-sizing: border-box; }
@@ -22,9 +22,10 @@
     color: var(--text);
     font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
-  .wrap { max-width: 880px; margin: 0 auto; }
-  header { margin-bottom: 24px; }
-  h1 { margin: 0 0 4px; font-size: 26px; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  header { margin-bottom: 28px; }
+  .eyebrow { color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: 2px; margin: 0 0 12px; }
+  h1 { margin: 0 0 8px; font-size: clamp(28px, 5vw, 42px); letter-spacing: -1px; }
   .sub { color: var(--muted); margin: 0; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 24px; }
   button {
@@ -34,12 +35,16 @@
   button:hover { background: #eef1f4; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   button.primary:hover { filter: brightness(1.08); }
-  .overall { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  .overall { background: var(--accent); color: white; border-radius: 12px; padding: 22px; }
+  #sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  #notice { color: #a12b20; background: #fff0ed; padding: 12px; border-radius: 8px; margin: 12px 0; }
+  #notice:empty { display: none; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #a4c8b6; outline-offset: 3px; }
   .bar { height: 8px; background: #e8ebee; border-radius: 999px; overflow: hidden; margin-top: 8px; }
   .bar > span { display: block; height: 100%; background: var(--done); width: 0; transition: width .2s ease; }
   section {
     background: var(--card); border: 1px solid var(--line); border-radius: 8px;
-    padding: 16px; margin-top: 20px;
+    padding: 22px; margin: 0;
   }
   .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .sec-head h2 { font-size: 18px; margin: 0; }
@@ -51,17 +56,21 @@
   li input[type=checkbox] { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--done); flex: none; }
   li label { flex: 1; cursor: pointer; }
   li.done label { text-decoration: line-through; color: var(--muted); }
-  .owner { color: var(--muted); font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+  .owner { width: 84px; min-width: 0; color: var(--muted); font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
   .del { border: none; background: none; color: var(--muted); padding: 0 4px; font-size: 16px; line-height: 1; }
   .del:hover { color: #cf222e; background: none; }
   .add { display: flex; gap: 8px; margin-top: 12px; }
   .add input {
-    flex: 1; font: inherit; padding: 7px 10px;
+    flex: 1; min-width: 0; font: inherit; padding: 7px 10px;
     border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--text);
   }
   footer { color: var(--muted); font-size: 12px; margin-top: 28px; text-align: center; }
+  @media (max-width: 760px) { #sections { grid-template-columns: 1fr; } section { padding: 16px; } }
   @media print {
-    .toolbar, .add, .del { display: none; }
+    .toolbar, .add, .del, #notice { display: none; }
+    #sections { display: block; }
+    section { margin-top: 16px; break-inside: avoid; }
+    .overall { background: white; color: black; }
     body { background: #fff; padding: 0; }
     section, .overall { border-color: #ccc; }
   }
@@ -70,14 +79,16 @@
 <body>
 <div class="wrap">
   <header>
+    <p class="eyebrow">TEAM WORKSPACE / LAUNCH RUNBOOK</p>
     <h1>Team Launch Checklist</h1>
     <p class="sub">Track everything from planning through launch day. Progress saves automatically in this browser.</p>
   </header>
 
   <div class="overall">
-    <strong id="overallLabel">0 of 0 complete</strong>
-    <div class="bar"><span id="overallBar"></span></div>
+    <strong id="overallLabel" aria-live="polite">0 of 0 complete</strong>
+    <div class="bar" id="progress" role="progressbar" aria-label="Launch completion" aria-valuemin="0" aria-valuemax="100"><span id="overallBar"></span></div>
   </div>
+  <p id="notice" role="alert"></p>
 
   <div class="toolbar">
     <button id="exportBtn">Export JSON</button>
@@ -164,14 +175,36 @@ function freshState() {
   }));
 }
 
+function notify(message) {
+  document.getElementById("notice").textContent = message;
+}
+
+function validateState(value) {
+  const ids = new Set();
+  if (!Array.isArray(value) || value.length !== TEMPLATE.length ||
+      !value.every((section, index) =>
+        section && section.id === TEMPLATE[index].id &&
+        typeof section.title === "string" && typeof section.hint === "string" &&
+        Array.isArray(section.items) && section.items.every(item => {
+          if (!item || typeof item.id !== "string" || !item.id ||
+              ids.has(item.id) || typeof item.text !== "string" || !item.text.trim() ||
+              typeof item.owner !== "string" || typeof item.done !== "boolean") return false;
+          ids.add(item.id);
+          return true;
+        }))) {
+    throw new Error("Expected Planning, Content, Approvals, and Launch day sections with valid tasks.");
+  }
+  return value;
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return freshState();
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length) return parsed;
+    return validateState(JSON.parse(raw));
   } catch (err) {
     console.warn("Could not read the saved checklist, starting from the template.", err);
+    notify("Saved progress could not be loaded. A fresh template is shown. " + err.message);
   }
   return freshState();
 }
@@ -179,8 +212,10 @@ function load() {
 function save() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    notify("");
   } catch (err) {
     console.warn("Could not save the checklist.", err);
+    notify("Progress could not be saved in this browser. Export JSON to keep a copy.");
   }
 }
 
@@ -199,7 +234,7 @@ function renderItem(section, item) {
   box.addEventListener("change", () => {
     item.done = box.checked;
     save();
-    render();
+    render(box.id);
   });
 
   const label = document.createElement("label");
@@ -208,10 +243,17 @@ function renderItem(section, item) {
 
   li.append(box, label);
 
-  if (item.owner) {
-    const owner = document.createElement("span");
+  {
+    const owner = document.createElement("input");
+    owner.type = "text";
     owner.className = "owner";
-    owner.textContent = item.owner;
+    owner.value = item.owner;
+    owner.placeholder = "Owner";
+    owner.setAttribute("aria-label", "Owner for " + item.text);
+    owner.addEventListener("input", () => {
+      item.owner = owner.value;
+      save();
+    });
     li.appendChild(owner);
   }
 
@@ -219,6 +261,7 @@ function renderItem(section, item) {
   del.className = "del";
   del.type = "button";
   del.title = "Remove task";
+  del.setAttribute("aria-label", "Remove " + item.text);
   del.textContent = "\u00d7";
   del.addEventListener("click", () => {
     section.items = section.items.filter(i => i.id !== item.id);
@@ -230,7 +273,7 @@ function renderItem(section, item) {
   return li;
 }
 
-function render() {
+function render(focusId) {
   sectionsEl.innerHTML = "";
   let total = 0;
   let done = 0;
@@ -262,6 +305,9 @@ function render() {
     add.className = "add";
     const input = document.createElement("input");
     input.type = "text";
+    input.id = "add-" + section.id;
+    input.required = true;
+    input.setAttribute("aria-label", "New task for " + section.title);
     input.placeholder = "Add a task to " + section.title.replace(/^\d+\.\s*/, "") + "\u2026";
     const addBtn = document.createElement("button");
     addBtn.type = "submit";
@@ -274,7 +320,7 @@ function render() {
       if (!text) return;
       section.items.push({ id: makeId(), text: text, owner: "", done: false });
       save();
-      render();
+      render(input.id);
     });
 
     el.append(head, hint, list, add);
@@ -285,6 +331,8 @@ function render() {
   document.getElementById("overallLabel").textContent =
     done + " of " + total + " complete (" + pct + "%)";
   document.getElementById("overallBar").style.width = pct + "%";
+  document.getElementById("progress").setAttribute("aria-valuenow", String(pct));
+  if (focusId) document.getElementById(focusId)?.focus();
 }
 
 document.getElementById("exportBtn").addEventListener("click", () => {
@@ -293,8 +341,10 @@ document.getElementById("exportBtn").addEventListener("click", () => {
   const a = document.createElement("a");
   a.href = url;
   a.download = "launch-checklist.json";
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 const importFile = document.getElementById("importFile");
@@ -305,14 +355,18 @@ importFile.addEventListener("change", () => {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const parsed = JSON.parse(reader.result);
-      if (!Array.isArray(parsed) || !parsed.length) throw new Error("unexpected file format");
+      const parsed = validateState(JSON.parse(reader.result));
+      if (!confirm("Replace the current checklist with this file?")) return;
       state = parsed;
       save();
       render();
     } catch (err) {
-      alert("That file could not be imported: " + err.message);
+      notify("That file could not be imported: " + err.message);
     }
+    finally { importFile.value = ""; }
+  };
+  reader.onerror = () => {
+    notify("That file could not be read. Please select it again.");
     importFile.value = "";
   };
   reader.readAsText(file);
